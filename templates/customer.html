@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>สั่งอาหาร — {{ store_name }}</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body data-table-token="{{ table_token }}">
+  <div class="toast-container" id="toast-container"></div>
+
+  <div class="cust-shell">
+    <header class="cust-header">
+      <div class="cust-brand-row">
+        <div>
+          <div class="cust-brand-title">🌶️ {{ store_name }}</div>
+          <div style="font-size:0.78rem; color:var(--text-muted);" id="store-subtitle">ส้มตำรสเด็ด &amp; อาหารตามสั่ง</div>
+        </div>
+        <span class="table-pill" id="table-badge">กำลังโหลด...</span>
+      </div>
+
+      <div class="cust-tabs">
+        <button class="cust-tab-btn active" id="tab-menu-btn" type="button">🍽️ เมนูอาหาร</button>
+        <button class="cust-tab-btn" id="tab-orders-btn" type="button">🧾 ออเดอร์ของโต๊ะ (<span id="active-orders-count">0</span>)</button>
+      </div>
+    </header>
+
+    <!-- Menu View -->
+    <main id="view-menu">
+      <div style="padding:12px 16px 0;">
+        <input type="search" id="menu-search" class="input" placeholder="🔍 ค้นหาเมนูอาหาร เช่น ตำปูปลาร้า, ไก่ย่าง..." />
+      </div>
+      <div class="cat-strip" id="category-strip"></div>
+      <div class="menu-list" id="menu-list"></div>
+    </main>
+
+    <!-- Table Orders View (Read-only status for customer) -->
+    <main id="view-orders" style="display:none; padding:14px 16px;">
+      <div class="card" style="padding:14px 16px; margin-bottom:14px; background:var(--surface-soft);">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div style="font-size:0.84rem; color:var(--text-muted);">ยอดรวมค้างชำระของโต๊ะ</div>
+            <div style="font-size:1.35rem; font-weight:800; color:var(--primary);" id="cust-unpaid-total">0 บาท</div>
+          </div>
+          <button class="btn btn-outline btn-sm" id="refresh-orders-btn" type="button">🔄 รีเฟรชสถานะ</button>
+        </div>
+        <div style="font-size:0.78rem; color:var(--text-muted); margin-top:6px;">
+          * สถานะจะอัปเดตโดยเจ้าของร้าน/ครัวอัตโนมัติ เมื่อทานเสร็จกรุณาแจ้งชำระเงินที่หน้าร้าน
+        </div>
+      </div>
+      <div id="cust-orders-list"></div>
+    </main>
+  </div>
+
+  <!-- Sticky Cart Bar -->
+  <div class="cart-bar-wrap" id="cart-bar-wrap" style="display:none;">
+    <button class="cart-bar-btn" id="open-cart-btn" type="button">
+      <span>🛒 ดูตะกร้า (<span id="cart-count">0</span> รายการ)</span>
+      <span id="cart-total">0 บาท</span>
+    </button>
+  </div>
+
+  <!-- Item Customization Modal -->
+  <div class="modal-backdrop" id="item-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="item-modal-title">เลือกรายการอาหาร</h3>
+        <button class="close-btn" type="button" data-close-modal="item-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="item-modal-desc" style="font-size:0.88rem; color:var(--text-muted); margin-bottom:12px;"></div>
+        <div id="item-addon-groups"></div>
+
+        <div style="margin-top:14px;">
+          <label style="display:block; font-weight:700; font-size:0.9rem; margin-bottom:6px;">หมายเหตุถึงครัว (ถ้ามี)</label>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+            <button type="button" class="quick-note-chip" data-quick-note="เผ็ดน้อย">+ เผ็ดน้อย</button>
+            <button type="button" class="quick-note-chip" data-quick-note="ไม่ใส่ผงชูรส">+ ไม่ใส่ผงชูรส</button>
+            <button type="button" class="quick-note-chip" data-quick-note="ไม่ใส่ถั่ว">+ ไม่ใส่ถั่ว</button>
+            <button type="button" class="quick-note-chip" data-quick-note="ไม่ใส่กระเทียม">+ ไม่ใส่กระเทียม</button>
+          </div>
+          <input type="text" id="item-note-input" class="input" placeholder="เช่น ขอเปรี้ยวนำ, สุกๆ" maxlength="250" />
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-top:18px; padding-top:14px; border-top:1px solid var(--border);">
+          <span style="font-weight:700;">จำนวน</span>
+          <div class="stepper">
+            <button type="button" id="item-qty-minus">−</button>
+            <span id="item-qty-value" style="min-width:24px; text-align:center; font-weight:700;">1</span>
+            <button type="button" id="item-qty-plus">+</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary btn-block" id="add-to-cart-confirm">
+          เพิ่มลงตะกร้า • <span id="item-modal-price">0</span> บาท
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cart & Order Summary Modal -->
+  <div class="modal-backdrop" id="cart-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>🛒 สรุปออเดอร์ก่อนส่ง (<span id="cart-table-name">โต๊ะ</span>)</h3>
+        <button class="close-btn" type="button" data-close-modal="cart-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="cart-items-list"></div>
+        <div style="margin-top:14px;">
+          <label style="display:block; font-weight:700; font-size:0.88rem; margin-bottom:6px;">หมายเหตุรวมทั้งออเดอร์ (ถ้ามี)</label>
+          <input type="text" id="order-customer-note" class="input" placeholder="เช่น ขอจานแบ่งเพิ่ม 2 ใบ, เสิร์ฟพร้อมกัน" maxlength="300" />
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px; padding:12px 14px; background:var(--surface-soft); border-radius:12px;">
+          <span style="font-weight:700;">ยอดรวมทั้งออเดอร์</span>
+          <span style="font-size:1.25rem; font-weight:800; color:var(--primary);" id="cart-summary-total">0 บาท</span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="cart-modal">เลือกเพิ่ม</button>
+        <button type="button" class="btn btn-primary" id="submit-order-btn" style="flex:1;">✅ ยืนยันส่งออเดอร์</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/customer.js"></script>
+</body>
+</html>

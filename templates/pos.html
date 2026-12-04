@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>POS — {{ store_name }}</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <div class="toast-container" id="toast-container"></div>
+
+  <div class="pos-app">
+    <header class="pos-topbar no-print">
+      <div class="pos-brand">
+        <span>🌶️ {{ store_name }}</span>
+        <span class="badge" style="background:rgba(255,255,255,0.16); color:#fff;">POS System</span>
+      </div>
+      <nav class="pos-nav">
+        <button class="pos-nav-btn active" data-tab="pos" type="button">🪑 โต๊ะ &amp; ออเดอร์</button>
+        <button class="pos-nav-btn" data-tab="dashboard" type="button">📊 Dashboard &amp; รายงาน</button>
+        <button class="pos-nav-btn" data-tab="menu" type="button">🍽️ เมนู &amp; Add-on</button>
+        <button class="pos-nav-btn" data-tab="qr" type="button">📱 QR Code โต๊ะ</button>
+      </nav>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span id="sse-indicator" class="badge badge-available" style="font-size:0.74rem;">● ออนไลน์เรียลไทม์</span>
+        <button class="btn btn-primary btn-sm" id="open-manual-order-btn" type="button">+ สั่งอาหารหน้าร้าน</button>
+      </div>
+    </header>
+
+    <main class="pos-main">
+      <!-- TAB 1: POS (Tables + Orders) -->
+      <section id="tab-pos">
+        <div class="kpi-grid" id="pos-kpis"></div>
+
+        <div class="pos-split">
+          <!-- Left: 8 Tables + Selected Table Drawer -->
+          <div>
+            <div class="card" style="padding:16px; margin-bottom:16px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <h2 style="margin:0; font-size:1.08rem;">ผังโต๊ะทั้ง 8 โต๊ะ</h2>
+                <button class="btn btn-outline btn-sm" id="clear-table-filter-btn" type="button">ดูทุกโต๊ะ</button>
+              </div>
+              <div class="tables-grid" id="tables-grid"></div>
+            </div>
+
+            <div class="card" id="selected-table-panel" style="padding:16px; display:none;"></div>
+          </div>
+
+          <!-- Right: Live Orders Queue -->
+          <div class="card" style="padding:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+              <h2 style="margin:0; font-size:1.08rem;" id="orders-panel-title">รายการออเดอร์ทั้งหมด</h2>
+              <button class="btn btn-outline btn-sm" id="refresh-pos-btn" type="button">🔄 รีเฟรช</button>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:8px; margin-bottom:14px;">
+              <input type="search" id="order-search-input" class="input" placeholder="🔍 ค้นหาเลขที่ออเดอร์, โต๊ะ, เมนู, หมายเหตุ..." />
+              <select id="order-status-filter" class="select">
+                <option value="all">ทุกสถานะอาหาร</option>
+                <option value="pending">รอทำอาหาร</option>
+                <option value="cooking">กำลังทำอาหาร</option>
+                <option value="served">เสิร์ฟแล้ว</option>
+                <option value="cancelled">ยกเลิก</option>
+              </select>
+              <select id="order-payment-filter" class="select">
+                <option value="all">ทุกสถานะชำระเงิน</option>
+                <option value="unpaid">ยังไม่ชำระ</option>
+                <option value="paid">ชำระแล้ว</option>
+              </select>
+            </div>
+
+            <div id="orders-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Dashboard & Reports -->
+      <section id="tab-dashboard" style="display:none;">
+        <div class="card" style="padding:16px; margin-bottom:16px; display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:12px;">
+          <div>
+            <h2 style="margin:0 0 4px; font-size:1.15rem;">📊 สรุปยอดขายและรายงานเมนู</h2>
+            <div style="font-size:0.84rem; color:var(--text-muted);">กรองข้อมูลยอดขายและรายการอาหารขายดีตามช่วงวันที่</div>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; align-items:end; gap:8px;">
+            <div>
+              <label style="font-size:0.78rem; color:var(--text-muted); display:block;">จากวันที่</label>
+              <input type="date" id="dash-date-from" class="input" style="width:auto;" />
+            </div>
+            <div>
+              <label style="font-size:0.78rem; color:var(--text-muted); display:block;">ถึงวันที่</label>
+              <input type="date" id="dash-date-to" class="input" style="width:auto;" />
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="dash-preset-today">วันนี้</button>
+            <button type="button" class="btn btn-outline btn-sm" id="dash-preset-7d">7 วัน</button>
+            <button type="button" class="btn btn-outline btn-sm" id="dash-preset-month">เดือนนี้</button>
+            <button type="button" class="btn btn-primary btn-sm" id="dash-apply-btn">ดูรายงาน</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="dash-kpis"></div>
+
+        <div class="pos-split" style="margin-bottom:16px;">
+          <div class="card" style="padding:16px;">
+            <h3 style="margin:0 0 12px; font-size:1.02rem;">🏆 รายการอาหารขายดี (Top 5)</h3>
+            <div id="dash-top-selling"></div>
+          </div>
+          <div class="card" style="padding:16px;">
+            <h3 style="margin:0 0 12px; font-size:1.02rem;">📅 ยอดขายตามวันที่</h3>
+            <div id="dash-daily-sales"></div>
+          </div>
+        </div>
+
+        <div class="card" style="padding:16px; margin-bottom:16px;">
+          <h3 style="margin:0 0 12px; font-size:1.02rem;">🍽️ รายงานยอดขายแยกรายเมนู (รวมราคา Add-on)</h3>
+          <div class="data-table-wrap" id="dash-menu-sales"></div>
+        </div>
+
+        <div class="pos-split">
+          <div class="card" style="padding:16px;">
+            <h3 style="margin:0 0 12px; font-size:1.02rem;">⏳ ออเดอร์ที่ยังไม่ชำระ (<span id="dash-unpaid-count">0</span>)</h3>
+            <div class="data-table-wrap" id="dash-unpaid-table"></div>
+          </div>
+          <div class="card" style="padding:16px;">
+            <h3 style="margin:0 0 12px; font-size:1.02rem;">✅ ออเดอร์ที่ชำระแล้ว (<span id="dash-paid-count">0</span>)</h3>
+            <div class="data-table-wrap" id="dash-paid-table"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Menu & Add-on Manager -->
+      <section id="tab-menu" style="display:none;">
+        <div class="pos-split">
+          <div class="card" style="padding:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+              <h2 style="margin:0; font-size:1.08rem;">🍽️ รายการเมนูอาหาร</h2>
+              <div style="display:flex; gap:8px;">
+                <button type="button" class="btn btn-outline btn-sm" id="open-add-cat-btn">+ หมวดหมู่</button>
+                <button type="button" class="btn btn-primary btn-sm" id="open-add-item-btn">+ เพิ่มเมนู</button>
+              </div>
+            </div>
+            <div class="data-table-wrap" id="manage-menu-table"></div>
+          </div>
+
+          <div class="card" style="padding:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+              <h2 style="margin:0; font-size:1.08rem;">🧩 จัดการ Add-ons / ตัวเลือกเสริม</h2>
+              <button type="button" class="btn btn-primary btn-sm" id="open-add-group-btn">+ กลุ่ม Add-on</button>
+            </div>
+            <div id="manage-addons-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: QR Codes -->
+      <section id="tab-qr" style="display:none;">
+        <div class="card no-print" style="padding:16px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <h2 style="margin:0 0 4px; font-size:1.1rem;">📱 QR Code สำหรับลูกค้าสแกนสั่งอาหารที่โต๊ะ</h2>
+            <div style="font-size:0.84rem; color:var(--text-muted);" id="qr-url-hint">ใช้โหมด LAN IP เมื่อเปิดให้ลูกค้าสแกนจากมือถือใน Wi-Fi เดียวกัน</div>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <select id="qr-host-mode" class="select" style="width:auto;">
+              <option value="auto">URL ปัจจุบัน (localhost / domain)</option>
+              <option value="lan">URL เครือข่าย LAN (สำหรับมือถือสแกน)</option>
+            </select>
+            <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ พิมพ์ QR ทุกโต๊ะ</button>
+          </div>
+        </div>
+        <div class="qr-grid" id="qr-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Payment Modal -->
+  <div class="modal-backdrop" id="payment-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="pay-modal-title">💳 รับชำระเงิน</h3>
+        <button class="close-btn" type="button" data-close-modal="payment-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="pay-summary-box" style="background:var(--surface-soft); padding:14px; border-radius:12px; margin-bottom:14px;"></div>
+
+        <label style="display:block; font-weight:700; margin-bottom:8px;">วิธีชำระเงิน</label>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px;">
+          <label class="addon-option" style="margin:0;">
+            <span style="display:flex; align-items:center; gap:8px;">
+              <input type="radio" name="pay-method" value="cash" checked />
+              <strong>💵 เงินสด</strong>
+            </span>
+          </label>
+          <label class="addon-option" style="margin:0;">
+            <span style="display:flex; align-items:center; gap:8px;">
+              <input type="radio" name="pay-method" value="transfer" />
+              <strong>📲 โอนเงิน / QR</strong>
+            </span>
+          </label>
+        </div>
+
+        <div id="pay-cash-section" style="margin-bottom:14px;">
+          <label style="display:block; font-weight:700; margin-bottom:6px;">รับเงินสดมา (บาท)</label>
+          <input type="number" id="pay-received-input" class="input" min="0" step="1" />
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+            <button type="button" class="btn btn-outline btn-sm" id="pay-exact-btn">รับพอดี</button>
+            <button type="button" class="btn btn-outline btn-sm" data-cash-preset="100">100</button>
+            <button type="button" class="btn btn-outline btn-sm" data-cash-preset="500">500</button>
+            <button type="button" class="btn btn-outline btn-sm" data-cash-preset="1000">1,000</button>
+          </div>
+          <div style="margin-top:10px; font-weight:700; font-size:1.05rem;">
+            เงินทอน: <span id="pay-change-display" style="color:var(--green);">0 บาท</span>
+          </div>
+        </div>
+
+        <div>
+          <label style="display:block; font-weight:700; margin-bottom:6px;">หมายเหตุการชำระเงิน (ถ้ามี)</label>
+          <input type="text" id="pay-note-input" class="input" placeholder="เช่น โอนเข้าบัญชีร้าน, ลูกค้าขอใบเสร็จ" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="payment-modal">ยกเลิก</button>
+        <button type="button" class="btn btn-success" id="confirm-payment-btn" style="flex:1;">✅ ยืนยันชำระเงิน &amp; ปิดบิล</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manual POS Order Modal -->
+  <div class="modal-backdrop" id="manual-order-modal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>📝 สั่งออเดอร์หน้าร้าน (POS)</h3>
+        <button class="close-btn" type="button" data-close-modal="manual-order-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:grid; grid-template-columns:1fr 1.5fr; gap:10px; margin-bottom:14px;">
+          <div>
+            <label style="display:block; font-weight:700; font-size:0.86rem; margin-bottom:4px;">เลือกโต๊ะ</label>
+            <select id="manual-table-select" class="select"></select>
+          </div>
+          <div>
+            <label style="display:block; font-weight:700; font-size:0.86rem; margin-bottom:4px;">หมายเหตุออเดอร์</label>
+            <input type="text" id="manual-order-note" class="input" placeholder="เช่น สั่งกลับบ้าน / ลูกค้าเดินมาสั่ง" />
+          </div>
+        </div>
+
+        <div class="pos-split">
+          <div style="max-height:360px; overflow-y:auto; padding-right:4px;" id="manual-menu-picker"></div>
+          <div style="background:var(--surface-soft); border-radius:12px; padding:12px;">
+            <div style="font-weight:800; margin-bottom:8px;">รายการที่เลือก</div>
+            <div id="manual-cart-list" style="max-height:260px; overflow-y:auto;"></div>
+            <div style="display:flex; justify-content:space-between; font-weight:800; margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+              <span>รวมทั้งสิ้น</span>
+              <span id="manual-cart-total" style="color:var(--primary);">0 บาท</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="manual-order-modal">ปิด</button>
+        <button type="button" class="btn btn-primary" id="submit-manual-order-btn">✅ ส่งออเดอร์เข้าครัว</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add/Edit Menu Item Modal -->
+  <div class="modal-backdrop" id="menu-item-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="menu-item-modal-title">เพิ่มเมนูอาหาร</h3>
+        <button class="close-btn" type="button" data-close-modal="menu-item-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="edit-item-id" />
+        <div style="margin-bottom:10px;">
+          <label style="font-weight:700; font-size:0.86rem; display:block; margin-bottom:4px;">หมวดหมู่</label>
+          <select id="item-cat-select" class="select"></select>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 90px; gap:10px; margin-bottom:10px;">
+          <div>
+            <label style="font-weight:700; font-size:0.86rem; display:block; margin-bottom:4px;">ชื่อเมนู</label>
+            <input type="text" id="item-name-input" class="input" placeholder="เช่น ตำหมูยอ" />
+          </div>
+          <div>
+            <label style="font-weight:700; font-size:0.86rem; display:block; margin-bottom:4px;">ไอคอน</label>
+            <input type="text" id="item-emoji-input" class="input" value="🍽️" />
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+          <div>
+            <label style="font-weight:700; font-size:0.86rem; display:block; margin-bottom:4px;">ราคา (บาท)</label>
+            <input type="number" id="item-price-input" class="input" min="0" step="1" />
+          </div>
+          <div>
+            <label style="font-weight:700; font-size:0.86rem; display:block; margin-bottom:4px;">คำนำหน้าราคา (ถ้ามี)</label>
+            <input type="text" id="item-prefix-input" class="input" placeholder="เช่น เริ่มต้น " />
+          </div>
+        </div>
+        <div style="margin-bottom:10px;">
+          <label style="font-weight:700; font-size:0.86rem; display:block; margin-bottom:4px;">รายละเอียด</label>
+          <input type="text" id="item-desc-input" class="input" placeholder="คำอธิบายสั้นๆ" />
+        </div>
+        <div>
+          <label style="font-weight:700; font-size:0.86rem; display:block; margin-bottom:6px;">กลุ่ม Add-on ที่ใช้กับเมนูนี้</label>
+          <div id="item-modal-group-checks"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="menu-item-modal">ยกเลิก</button>
+        <button type="button" class="btn btn-primary" id="save-menu-item-btn">บันทึกเมนู</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Category Modal -->
+  <div class="modal-backdrop" id="category-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>เพิ่มหมวดหมู่เมนู</h3>
+        <button class="close-btn" type="button" data-close-modal="category-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <label style="font-weight:700; font-size:0.86rem; display:block; margin-bottom:4px;">ชื่อหมวดหมู่</label>
+        <input type="text" id="new-cat-name" class="input" placeholder="เช่น ยำ / ต้มแซ่บ / เครื่องดื่ม" />
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="category-modal">ยกเลิก</button>
+        <button type="button" class="btn btn-primary" id="save-category-btn">บันทึก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Addon Group Modal -->
+  <div class="modal-backdrop" id="addon-group-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>เพิ่มกลุ่ม Add-on</h3>
+        <button class="close-btn" type="button" data-close-modal="addon-group-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="margin-bottom:10px;">
+          <label style="font-weight:700; font-size:0.86rem; display:block; margin-bottom:4px;">ชื่อกลุ่ม Add-on</label>
+          <input type="text" id="new-group-name" class="input" placeholder="เช่น เพิ่มเส้น / ท็อปปิ้งพิเศษ" />
+        </div>
+        <div>
+          <label style="font-weight:700; font-size:0.86rem; display:block; margin-bottom:4px;">รูปแบบการเลือก</label>
+          <select id="new-group-type" class="select">
+            <option value="multiple">เลือกได้หลายอย่าง</option>
+            <option value="single">เลือกได้ 1 อย่าง</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="addon-group-modal">ยกเลิก</button>
+        <button type="button" class="btn btn-primary" id="save-addon-group-btn">บันทึก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Addon Option Modal -->
+  <div class="modal-backdrop" id="addon-item-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>เพิ่มตัวเลือก Add-on</h3>
+        <button class="close-btn" type="button" data-close-modal="addon-item-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="addon-target-group-id" />
+        <div style="margin-bottom:10px;">
+          <label style="font-weight:700; font-size:0.86rem; display:block; margin-bottom:4px;">ชื่อ Add-on</label>
+          <input type="text" id="new-addon-name" class="input" placeholder="เช่น หมูยอ / กากหมู" />
+        </div>
+        <div>
+          <label style="font-weight:700; font-size:0.86rem; display:block; margin-bottom:4px;">ราคาเพิ่ม (บาท)</label>
+          <input type="number" id="new-addon-price" class="input" min="0" step="1" value="0" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="addon-item-modal">ยกเลิก</button>
+        <button type="button" class="btn btn-primary" id="save-addon-btn">บันทึก</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/pos.js"></script>
+</body>
+</html>

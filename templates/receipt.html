@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ใบเสร็จรับเงิน — {{ store_name }}</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body data-payment-id="{{ payment_id }}">
+  <div class="receipt-shell">
+    <div class="no-print" style="display:flex; justify-content:space-between; gap:10px; margin-bottom:14px;">
+      <a href="/pos" class="btn btn-outline">← กลับหน้า POS</a>
+      <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ พิมพ์ใบเสร็จ</button>
+    </div>
+
+    <div class="receipt-paper" id="receipt-paper">
+      <div style="text-align:center; padding:24px; color:var(--text-muted);">กำลังโหลดใบเสร็จ...</div>
+    </div>
+  </div>
+
+  <script>
+    (async () => {
+      const paymentId = document.body.dataset.paymentId;
+      const paper = document.getElementById("receipt-paper");
+      const fmt = (n) => {
+        const num = Number(n || 0);
+        return num.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      };
+      const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+      try {
+        const res = await fetch(`/api/payments/${paymentId}/receipt`);
+        if (!res.ok) throw new Error("ไม่พบข้อมูลใบเสร็จ");
+        const r = await res.json();
+
+        paper.innerHTML = `
+          <div style="text-align:center;">
+            <div style="font-size:1.3rem; font-weight:800;">${esc(r.store_name)}</div>
+            <div style="font-size:0.84rem; color:var(--text-muted);">${esc(r.store_subtitle)}</div>
+            <div style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;">ใบเสร็จรับเงิน / Receipt</div>
+          </div>
+
+          <hr class="receipt-divider" />
+
+          <div style="font-size:0.86rem; display:grid; gap:4px;">
+            <div style="display:flex; justify-content:space-between;">
+              <span>เลขที่ใบเสร็จ:</span>
+              <strong>${esc(r.receipt_number)}</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between;">
+              <span>เลขที่ออเดอร์:</span>
+              <span>${esc(r.order_numbers.join(", "))}</span>
+            </div>
+            <div style="display:flex; justify-content:space-between;">
+              <span>โต๊ะ:</span>
+              <strong>${esc(r.table_name)}</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between;">
+              <span>วันที่-เวลาชำระ:</span>
+              <span>${esc(r.paid_at)}</span>
+            </div>
+          </div>
+
+          <hr class="receipt-divider" />
+
+          <div style="font-size:0.84rem; font-weight:700; display:grid; grid-template-columns:1fr 44px 70px 76px; gap:4px; margin-bottom:6px;">
+            <span>รายการ</span>
+            <span style="text-align:center;">จำนวน</span>
+            <span style="text-align:right;">ราคา/หน่วย</span>
+            <span style="text-align:right;">รวม</span>
+          </div>
+
+          ${r.items
+            .map((it) => {
+              const adText = (it.addons || []).map((a) => esc(a.name)).join(", ");
+              return `
+                <div style="margin-bottom:7px; font-size:0.85rem;">
+                  <div style="display:grid; grid-template-columns:1fr 44px 70px 76px; gap:4px; align-items:start;">
+                    <span>${esc(it.menu_item_name)}</span>
+                    <span style="text-align:center;">${it.quantity}</span>
+                    <span style="text-align:right;">${fmt(it.unit_price)}</span>
+                    <span style="text-align:right; font-weight:600;">${fmt(it.line_total)}</span>
+                  </div>
+                  ${adText ? `<div style="font-size:0.76rem; color:var(--text-muted); padding-left:6px;">+ ${adText}</div>` : ""}
+                  ${it.note ? `<div style="font-size:0.76rem; color:var(--primary); padding-left:6px;">หมายเหตุ: ${esc(it.note)}</div>` : ""}
+                </div>`;
+            })
+            .join("")}
+
+          <hr class="receipt-divider" />
+
+          <div style="display:grid; gap:5px; font-size:0.9rem;">
+            <div style="display:flex; justify-content:space-between; font-size:1.08rem; font-weight:800;">
+              <span>ยอดรวมสุทธิ</span>
+              <span>${fmt(r.total_amount)} บาท</span>
+            </div>
+            <div style="display:flex; justify-content:space-between;">
+              <span>วิธีชำระเงิน</span>
+              <strong>${esc(r.method_label)}</strong>
+            </div>
+            ${
+              r.method === "cash"
+                ? `
+              <div style="display:flex; justify-content:space-between;">
+                <span>รับเงินสด</span>
+                <span>${fmt(r.received_amount)} บาท</span>
+              </div>
+              <div style="display:flex; justify-content:space-between;">
+                <span>เงินทอน</span>
+                <span>${fmt(r.change_amount)} บาท</span>
+              </div>`
+                : ""
+            }
+            ${r.note ? `<div style="font-size:0.8rem; color:var(--text-muted);">หมายเหตุ: ${esc(r.note)}</div>` : ""}
+          </div>
+
+          <hr class="receipt-divider" />
+          <div style="text-align:center; font-size:0.82rem; color:var(--text-muted);">
+            ขอบคุณที่อุดหนุนร้าน ${esc(r.store_name)} 🙏
+          </div>
+        `;
+      } catch (err) {
+        paper.innerHTML = `<div style="text-align:center; color:var(--red); padding:24px;">${esc(err.message)}</div>`;
+      }
+    })();
+  </script>
+</body>
+</html>

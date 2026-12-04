@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ store_name }} — ระบบ POS & สั่งอาหาร QR</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <div class="landing-wrap">
+    <div class="hero-card">
+      <div style="font-size:0.9rem; opacity:0.9; margin-bottom:6px;">ระบบจัดการร้านอาหาร &amp; สั่งอาหารผ่าน QR Code</div>
+      <h1>🌶️ {{ store_name }}</h1>
+      <p>รับออเดอร์จากโต๊ะอัตโนมัติ ติดตามสถานะครัว คิดเงิน ปิดโต๊ะ พิมพ์ใบเสร็จ และดูรายงานยอดขายแบบเรียลไทม์</p>
+      <div style="display:flex; gap:12px; flex-wrap:wrap;">
+        <a href="/pos" class="btn" style="background:#fff; color:#9a3412;">🖥️ เปิดระบบ POS เจ้าของร้าน</a>
+        <a href="/t/table-1" class="btn" style="background:rgba(255,255,255,0.18); color:#fff; border-color:rgba(255,255,255,0.4);">📱 ทดลองหน้าสั่งอาหารลูกค้า (โต๊ะ 1)</a>
+      </div>
+    </div>
+
+    <div class="card" style="padding:20px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+        <div>
+          <h2 style="margin:0; font-size:1.15rem;">ทางลัดเข้าหน้าสั่งอาหารแต่ละโต๊ะ (จำลองการสแกน QR)</h2>
+          <div style="font-size:0.86rem; color:var(--text-muted);">สามารถพิมพ์ QR Code จริงสำหรับแปะโต๊ะได้ในเมนู "QR Code โต๊ะ" ภายในหน้า POS</div>
+        </div>
+        <a href="/pos#qr" class="btn btn-outline btn-sm">พิมพ์ QR Code ทั้ง 8 โต๊ะ</a>
+      </div>
+      <div class="landing-grid" id="landing-tables">
+        {% for num in range(1, 9) %}
+        <a href="/t/table-{{ num }}" class="card table-link-card">
+          <div>
+            <div style="font-weight:700; font-size:1.05rem;">โต๊ะ {{ num }}</div>
+            <div style="font-size:0.8rem; color:var(--text-muted);">/t/table-{{ num }}</div>
+          </div>
+          <span class="btn btn-primary btn-sm">เปิดเมนู →</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</body>
+</html>
